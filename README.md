@@ -17,8 +17,8 @@ A transparent Bengali AI auto-reply assistant for a Facebook Page inbox.
 - `VERIFY_TOKEN`: a random webhook verification string.
 - `META_APP_SECRET`: Meta app secret used to validate webhook signatures.
 - `PAGE_ACCESS_TOKEN`: Facebook Page access token.
-- `GEMINI_API_KEY`: optional Gemini API key.
-- `GEMINI_MODEL`: optional model name; default is `gemini-2.5-flash-lite`.
+- `GEMINI_API_KEY`: required Gemini Developer API key stored only in the hosting provider's secret/environment settings.
+- `GEMINI_MODEL`: optional model name; default is `gemini-3.8-flash`.
 - `META_GRAPH_VERSION`: optional Graph API version; default is `v27.0`.
 - `MAX_HISTORY_MESSAGES`: optional number of recent turns kept per sender (default 12).
 - `REQUEST_TIMEOUT_MS`: optional AI request timeout in milliseconds (default 12000).
@@ -50,8 +50,22 @@ The SVG is the repository's scalable app-brand asset. The generated concept imag
 
 ## Android app preview
 
-The repository includes an Android Gradle project and an automated debug-APK build. The Android chat UI now uses responsive message bubbles, multi-line input, improved Bengali text rendering, and an HTTPS `/api/chat` client. Configure the public HTTPS server URL in the app Settings screen. The Node.js server exposes `/api/chat`; deploy it to an always-on HTTPS host and set `GEMINI_API_KEY` as a server-side secret before Android chat can return AI answers. Never place provider keys in the APK.
+The repository includes an Android Gradle project and an automated debug-APK build. The Android chat UI now uses responsive message bubbles, multi-line input, improved Bengali text rendering, and an HTTPS `/api/chat` client. Configure the public HTTPS server URL in the app Settings screen. The Node.js server calls Google's Gemini Developer API using the current `gemini-3.8-flash` model by default. Deploy the service using the included `render.yaml` Blueprint (or another Node.js host), add `GEMINI_API_KEY` as a server-side secret, then copy the deployed HTTPS base URL into the Android app Settings. Never place provider keys in the APK or send them in chat.
 
 **Still not included:** live web-grounded search, image understanding, AI speech output, cloud-synced history, and a deployed production backend. Voice input uses Android speech recognition and web search opens the device browser.
 
 To download the debug APK after the workflow succeeds, open the [Android APK build workflow](https://github.com/nureqeq2-hue/NUR-AI-CLONE/actions/workflows/android.yml) and download the artifact named **NUR-AI-CLONE-Android-Preview**.
+
+
+## Deploy Gemini backend (Render Blueprint)
+
+1. In Google AI Studio, create a Gemini API key. Keep it private; do not paste it into GitHub files, app settings, screenshots, or ChatGPT.
+2. In Render, create a new Blueprint deployment from this repository and accept the settings in `render.yaml`.
+3. When prompted, enter the Gemini key into the secret value for `GEMINI_API_KEY`. The Blueprint intentionally marks this value as manual/sensitive.
+4. Wait for deployment to finish, then open the service's `/health` endpoint. It should return `"aiConfigured": true` (it never returns the key).
+5. Copy the service's HTTPS base URL (without `/health`) into NUR AI CLONE → Settings → AI server connection.
+6. Send a short test message in the app. If it fails, check the hosting logs and Gemini API quota/model availability.
+
+The Gemini API can have usage limits and may incur charges depending on account tier and usage. Check the current Google AI Studio usage and pricing before enabling paid billing. If account age or billing approval is required, ask a parent/guardian to handle that step. Do not share the key with anyone.
+
+Official Google docs: [Gemini API quickstart](https://ai.google.dev/gemini-api/docs/get-started) and [Gemini Developer API pricing](https://ai.google.dev/gemini-api/docs/pricing).
