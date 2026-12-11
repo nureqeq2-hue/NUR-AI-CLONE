@@ -46,3 +46,11 @@ GitHub stores and tests the source code; it is not a permanent always-on web ser
 - Visual direction: deep black/forest-green background, neon-green highlights, friendly white AI robot, crown motif, and Bangladesh flag accent.
 
 The SVG is the repository's scalable app-brand asset. The generated concept image is the visual reference; Android launcher/adaptive icon packaging and the Android app UI still need to be implemented and tested before an APK can be called final.
+
+## Android app preview
+
+The repository now includes an Android Studio/Gradle project under `app/` and an automated GitHub Actions debug-APK build. The first Android preview contains the dark green home screen, feature tiles, founder card, navigation, and a chat-preview screen.
+
+**Current limitation:** the Android chat screen is a UI preview only. It is not yet connected to a live AI chat API. The existing Node.js service is a Facebook Page webhook backend and does not expose an Android chat endpoint. Do not enter API keys into the app; a secure HTTPS backend endpoint and provider configuration must be implemented before live AI chat, web search, voice, image analysis, or permanent chat sync can work.
+
+To download the debug APK after the workflow succeeds, open the [Android APK build workflow](https://github.com/nureqeq2-hue/NUR-AI-CLONE/actions/workflows/android.yml) and download the artifact named **NUR-AI-CLONE-Android-Preview**.
