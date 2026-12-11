@@ -37,3 +37,12 @@ Never commit real tokens or API keys. Store them as deployment environment secre
 This project is for a Facebook Page inbox, not a personal Facebook profile inbox. Meta app setup, Page permissions, an HTTPS public server, and webhook subscription are required. The Page must have permission to message the recipient, and the standard messaging window is generally 24 hours. Follow Meta's current policies and review requirements.
 
 GitHub stores and tests the source code; it is not a permanent always-on web server. A separate host is required to receive Messenger webhooks continuously.
+
+## Official brand assets
+
+- Primary scalable logo: [assets/nur-ai-clone-logo.svg](assets/nur-ai-clone-logo.svg)
+- Brand name: **NUR AI CLONE**
+- Brand signature: **Powered by N.M.AI**
+- Visual direction: deep black/forest-green background, neon-green highlights, friendly white AI robot, crown motif, and Bangladesh flag accent.
+
+The SVG is the repository's scalable app-brand asset. The generated concept image is the visual reference; Android launcher/adaptive icon packaging and the Android app UI still need to be implemented and tested before an APK can be called final.
