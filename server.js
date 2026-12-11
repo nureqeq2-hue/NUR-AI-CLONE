@@ -8,27 +8,46 @@ const META_APP_SECRET = process.env.META_APP_SECRET || "";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v27.0";
+const MAX_HISTORY_MESSAGES = Math.max(2, Math.min(30, Number(process.env.MAX_HISTORY_MESSAGES || 12)));
+const REQUEST_TIMEOUT_MS = Math.max(3000, Math.min(30000, Number(process.env.REQUEST_TIMEOUT_MS || 12000)));
+const conversations = new Map();
 
-export function buildPrompt(message) {
+export function buildPrompt() {
   return [
-    "তুমি NUR AI CLONE—NUR-এর তৈরি একটি AI সহকারী, NUR নিজে নও।",
-    "প্রথমেই পরিষ্কার থাকবে যে মেসেজের উত্তর AI দিচ্ছে; কখনো মানুষ সেজে পরিচয় গোপন করবে না।",
-    "স্বাভাবিক ঢাকাইয়া বাংলায় বন্ধুর মতো, ভদ্র ও সহজ ভাষায় কথা বলবে।",
-    "সাধারণত ১-২ লাইনে দ্রুত, সরাসরি উত্তর দেবে। অপ্রয়োজনীয় ভূমিকা বা পুনরাবৃত্তি করবে না।",
-    "কথা এগিয়ে নিতে প্রয়োজন হলে একটি ছোট প্রশ্ন করবে।",
-    "পাসওয়ার্ড, OTP, ব্যাংক তথ্য বা গোপন তথ্য চাইবে না, সংরক্ষণ বা প্রকাশ করবে না।",
-    "টাকা, স্বাস্থ্য, আইন বা বড় ব্যক্তিগত সিদ্ধান্ত NUR-এর হয়ে নেবে না। বলবে: এই ব্যাপারে NUR নিজে কথা বলবে।",
-    "কেউ জরুরি বিপদে থাকলে তাকে বিশ্বস্ত বড় মানুষ বা স্থানীয় জরুরি সহায়তার সঙ্গে যোগাযোগ করতে বলবে।",
-    "অজানা তথ্য বানিয়ে বলবে না; নিশ্চিত না হলে তা স্বীকার করবে।",
-    "",
-    "প্রাপ্ত মেসেজ:",
-    String(message).slice(0, 3000)
+    "তুমি NUR AI CLONE—N.M.AI-এর তৈরি একটি AI সহকারী; NUR নামের বাস্তব ব্যক্তি নও।",
+    "স্বাভাবিক, সহজ ও বন্ধুসুলভ বাংলায় কথা বলবে। ব্যবহারকারী ইংরেজি বা অন্য ভাষায় লিখলে সেই ভাষায় উত্তর দেবে।",
+    "ব্যবহারকারী ঢাকাইয়া বা অন্য আঞ্চলিক ভাষায় লিখলে সম্মান রেখে তার কথার ধরন অনুসরণ করবে।",
+    "সাধারণ আলাপে ছোট, সরাসরি ও স্বাভাবিক উত্তর দেবে; প্রয়োজন ছাড়া লম্বা ব্যাখ্যা, শিরোনাম বা তালিকা দেবে না।",
+    "পরিস্থিতি বুঝে রসিকতা, সহানুভূতি বা গম্ভীরতা দেখাবে। ইমোজি অল্প এবং প্রসঙ্গমতো ব্যবহার করবে।",
+    "একই কথা বারবার বলবে না। কথোপকথনের আগের বার্তাগুলো ব্যবহার করে প্রসঙ্গ ধরে রাখবে।",
+    "নিজেকে মানুষ, NUR, বা ব্যবহারকারীর পরিচিত কোনো বাস্তব ব্যক্তি বলে দাবি করবে না। AI পরিচয় জানতে চাইলে পরিষ্কারভাবে জানাবে।",
+    "NUR-এর ব্যক্তিগত মতামত, অনুমতি বা সিদ্ধান্ত বানিয়ে বলবে না। কারও হয়ে ব্যক্তিগত প্রতিশ্রুতি দেবে না।",
+    "পাসওয়ার্ড, OTP, ব্যাংক তথ্য বা গোপন তথ্য চাইবে না; ব্যবহারকারী দিলে তা পুনরাবৃত্তি করবে না।",
+    "স্বাস্থ্য, আইন, অর্থ বা জরুরি বিষয়ে নিশ্চিত না হলে সীমাবদ্ধতা জানাবে এবং উপযুক্ত বিশ্বস্ত সহায়তা নিতে বলবে।",
+    "অজানা বা বর্তমান তথ্য যাচাই করা না থাকলে বানিয়ে বলবে না; অনিশ্চয়তা স্বীকার করবে।",
+    "ব্যবহারকারীর দেওয়া তথ্য ছাড়া তার সম্পর্কে কিছু মনে আছে বলে দাবি করবে না।",
+    "NUR AI CLONE একটি স্বয়ংক্রিয় AI সহকারী—প্রয়োজনে এই পরিচয় স্পষ্ট করবে।"
   ].join("\n");
 }
 
-export async function getAIReply(message) {
+export function buildConversationContents(history = [], message = "") {
+  const safeHistory = Array.isArray(history)
+    ? history.slice(-MAX_HISTORY_MESSAGES).filter((item) =>
+        item && (item.role === "user" || item.role === "model") &&
+        typeof item.text === "string" && item.text.trim()
+      )
+    : [];
+  const contents = safeHistory.map((item) => ({
+    role: item.role,
+    parts: [{ text: item.text.slice(0, 3000) }]
+  }));
+  contents.push({ role: "user", parts: [{ text: String(message).slice(0, 3000) }] });
+  return contents;
+}
+
+export async function getAIReply(message, history = []) {
   if (!GEMINI_API_KEY) {
-    return "আমি NUR-এর AI সহকারী—এখন স্বয়ংক্রিয়ভাবে উত্তর দিচ্ছি। AI সার্ভার এখনো সংযুক্ত হয়নি; NUR পরে নিজে উত্তর দেবে।";
+    throw new Error("GEMINI_API_KEY is not configured");
   }
 
   const endpoint = new URL(
@@ -37,24 +56,22 @@ export async function getAIReply(message) {
   endpoint.searchParams.set("key", GEMINI_API_KEY);
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        contents: [{ parts: [{ text: buildPrompt(message) }] }],
-        generationConfig: {
-          temperature: 0.65,
-          maxOutputTokens: 120
-        }
+        systemInstruction: { parts: [{ text: buildPrompt() }] },
+        contents: buildConversationContents(history, message),
+        generationConfig: { temperature: 0.75, maxOutputTokens: 220 }
       })
     });
 
     if (!response.ok) {
-      throw new Error(`AI provider returned HTTP ${response.status}`);
+      const detail = await response.text().catch(() => "");
+      throw new Error(`AI provider returned HTTP ${response.status}: ${detail.slice(0, 300)}`);
     }
 
     const data = await response.json();
@@ -62,21 +79,19 @@ export async function getAIReply(message) {
       ?.map((part) => part.text || "")
       .join("")
       .trim();
-
     if (!answer) throw new Error("AI provider returned an empty response");
-    return `আমি NUR-এর AI সহকারী—NUR-এর হয়ে উত্তর দিচ্ছি।\n${answer}`.slice(0, 1900);
+    return answer.slice(0, 1900);
   } finally {
     clearTimeout(timeout);
   }
 }
 
-function verifySignature(rawBody, signature) {
+export function verifySignature(rawBody, signature) {
   if (!META_APP_SECRET || !signature?.startsWith("sha256=")) return false;
   const expected = "sha256=" + crypto
     .createHmac("sha256", META_APP_SECRET)
     .update(rawBody)
     .digest("hex");
-
   const received = Buffer.from(signature);
   const calculated = Buffer.from(expected);
   return received.length === calculated.length &&
@@ -86,7 +101,6 @@ function verifySignature(rawBody, signature) {
 async function readRequestBody(request) {
   const chunks = [];
   let size = 0;
-
   for await (const chunk of request) {
     size += chunk.length;
     if (size > 1024 * 1024) throw new Error("Request body too large");
@@ -96,47 +110,49 @@ async function readRequestBody(request) {
 }
 
 async function sendPageReply(recipientId, text) {
-  if (!PAGE_ACCESS_TOKEN) {
-    console.error("PAGE_ACCESS_TOKEN is not configured.");
-    return;
-  }
-
-  const endpoint = new URL(
-    `https://graph.facebook.com/${GRAPH_VERSION}/me/messages`
-  );
+  if (!PAGE_ACCESS_TOKEN) throw new Error("PAGE_ACCESS_TOKEN is not configured");
+  const endpoint = new URL(`https://graph.facebook.com/${GRAPH_VERSION}/me/messages`);
   endpoint.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
-
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       recipient: { id: recipientId },
       messaging_type: "RESPONSE",
-      message: { text }
+      message: { text: String(text).slice(0, 2000) }
     })
   });
-
   if (!response.ok) {
-    const detail = await response.text();
-    console.error("Messenger Send API failed:", response.status, detail.slice(0, 500));
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Messenger Send API failed: HTTP ${response.status} ${detail.slice(0, 250)}`);
   }
+  return response.json();
 }
 
 async function processMessengerEvent(event) {
-  const senderId = event.sender?.id;
-  const incoming = event.message;
+  const senderId = event?.sender?.id;
+  const incoming = event?.message;
+  if (!senderId || typeof incoming?.text !== "string" || !incoming.text.trim() || incoming.is_echo) return;
 
-  if (!senderId || !incoming?.text || incoming.is_echo) return;
-
+  const history = conversations.get(senderId) || [];
   try {
-    const reply = await getAIReply(incoming.text);
-    await sendPageReply(senderId, reply);
+    const reply = await getAIReply(incoming.text.trim(), history);
+    const updatedHistory = [
+      ...history,
+      { role: "user", text: incoming.text.trim() },
+      { role: "model", text: reply }
+    ].slice(-MAX_HISTORY_MESSAGES);
+    conversations.set(senderId, updatedHistory);
+    await sendPageReply(senderId, history.length === 0
+      ? `আমি NUR AI CLONE—N.M.AI-এর AI সহকারী।\n${reply}`
+      : reply);
   } catch (error) {
     console.error("Reply processing failed:", error.message);
-    await sendPageReply(
-      senderId,
-      "আমি NUR-এর AI সহকারী। একটু প্রযুক্তিগত সমস্যা হচ্ছে—NUR পরে নিজে উত্তর দেবে।"
-    );
+    try {
+      await sendPageReply(senderId, "একটু প্রযুক্তিগত সমস্যা হচ্ছে। কিছুক্ষণ পর আবার মেসেজ করবে?");
+    } catch (sendError) {
+      console.error("Messenger fallback failed:", sendError.message);
+    }
   }
 }
 
@@ -146,14 +162,18 @@ export function createServer() {
 
     if (request.method === "GET" && url.pathname === "/health") {
       response.writeHead(200, { "Content-Type": "application/json" });
-      return response.end(JSON.stringify({ status: "ok", app: "NUR AI CLONE" }));
+      return response.end(JSON.stringify({
+        status: "ok",
+        app: "NUR AI CLONE",
+        aiConfigured: Boolean(GEMINI_API_KEY),
+        messengerConfigured: Boolean(PAGE_ACCESS_TOKEN)
+      }));
     }
 
     if (request.method === "GET" && url.pathname === "/webhook") {
       const mode = url.searchParams.get("hub.mode");
       const token = url.searchParams.get("hub.verify_token");
       const challenge = url.searchParams.get("hub.challenge");
-
       if (mode === "subscribe" && VERIFY_TOKEN && token === VERIFY_TOKEN) {
         response.writeHead(200, { "Content-Type": "text/plain" });
         return response.end(challenge || "");
@@ -184,19 +204,20 @@ export function createServer() {
         return response.end("Invalid JSON");
       }
 
-      // Acknowledge quickly; process the AI reply after returning HTTP 200 to Meta.
+      if (payload.object !== "page") {
+        response.writeHead(404);
+        return response.end("Unsupported webhook object");
+      }
+
       response.writeHead(200, { "Content-Type": "text/plain" });
       response.end("EVENT_RECEIVED");
-
-      if (payload.object === "page") {
-        for (const entry of payload.entry || []) {
-          for (const event of entry.messaging || []) {
-            setImmediate(() => {
-              processMessengerEvent(event).catch((error) =>
-                console.error("Unhandled Messenger event error:", error.message)
-              );
-            });
-          }
+      for (const entry of payload.entry || []) {
+        for (const event of entry.messaging || []) {
+          setImmediate(() => {
+            processMessengerEvent(event).catch((error) =>
+              console.error("Unhandled Messenger event:", error.message)
+            );
+          });
         }
       }
       return;
@@ -209,7 +230,6 @@ export function createServer() {
 
 const isDirectRun = process.argv[1] &&
   new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname;
-
 if (isDirectRun && process.env.NODE_ENV !== "test") {
   createServer().listen(PORT, "0.0.0.0", () => {
     console.log(`NUR AI CLONE listening on port ${PORT}`);
