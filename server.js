@@ -11,6 +11,7 @@ const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v27.0";
 const MAX_HISTORY_MESSAGES = Math.max(2, Math.min(30, Number(process.env.MAX_HISTORY_MESSAGES || 12)));
 const REQUEST_TIMEOUT_MS = Math.max(3000, Math.min(30000, Number(process.env.REQUEST_TIMEOUT_MS || 12000)));
 const conversations = new Map();
+const apiRateLimits = new Map();
 
 export function buildPrompt() {
   return [
@@ -174,6 +175,48 @@ export function createServer() {
         aiConfigured: Boolean(GEMINI_API_KEY),
         messengerConfigured: Boolean(PAGE_ACCESS_TOKEN)
       }));
+    }
+
+
+    if (request.method === "POST" && url.pathname === "/api/chat") {
+      let raw;
+      try {
+        raw = await readRequestBody(request);
+      } catch {
+        response.writeHead(413, { "Content-Type": "application/json" });
+        return response.end(JSON.stringify({ error: "Request too large" }));
+      }
+      const ip = request.socket.remoteAddress || "unknown";
+      const now = Date.now();
+      const recent = (apiRateLimits.get(ip) || []).filter((stamp) => now - stamp < 60000);
+      if (recent.length >= 12) {
+        response.writeHead(429, { "Content-Type": "application/json" });
+        return response.end(JSON.stringify({ error: "Too many requests" }));
+      }
+      recent.push(now);
+      apiRateLimits.set(ip, recent);
+      let payload;
+      try {
+        payload = JSON.parse(raw.toString("utf8"));
+      } catch {
+        response.writeHead(400, { "Content-Type": "application/json" });
+        return response.end(JSON.stringify({ error: "Invalid JSON" }));
+      }
+      const message = typeof payload.message === "string" ? payload.message.trim() : "";
+      if (!message || message.length > 3000) {
+        response.writeHead(400, { "Content-Type": "application/json" });
+        return response.end(JSON.stringify({ error: "Message must contain 1–3000 characters" }));
+      }
+      try {
+        const answer = await getAIReply(message, payload.history);
+        response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        return response.end(JSON.stringify({ answer }));
+      } catch (error) {
+        const missingKey = error.message === "GEMINI_API_KEY is not configured";
+        console.error("Android chat request failed:", error.message);
+        response.writeHead(missingKey ? 503 : 502, { "Content-Type": "application/json" });
+        return response.end(JSON.stringify({ error: missingKey ? "AI provider is not configured" : "AI provider request failed" }));
+      }
     }
 
     if (request.method === "GET" && url.pathname === "/webhook") {
