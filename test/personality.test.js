@@ -48,3 +48,23 @@ test("health endpoint reports service state without exposing secrets", async () 
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+
+test("Android chat endpoint reports missing server key clearly and never leaks it", async () => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "হ্যালো" })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(body.error, "AI provider is not configured");
+    assert.equal("apiKey" in body, false);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
