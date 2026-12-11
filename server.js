@@ -6,10 +6,10 @@ const VERIFY_TOKEN = process.env.VERIFY_TOKEN || "";
 const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN || "";
 const META_APP_SECRET = process.env.META_APP_SECRET || "";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v27.0";
 const MAX_HISTORY_MESSAGES = Math.max(2, Math.min(30, Number(process.env.MAX_HISTORY_MESSAGES || 12)));
-const REQUEST_TIMEOUT_MS = Math.max(3000, Math.min(30000, Number(process.env.REQUEST_TIMEOUT_MS || 12000)));
+const REQUEST_TIMEOUT_MS = Math.max(5000, Math.min(60000, Number(process.env.REQUEST_TIMEOUT_MS || 30000)));
 const conversations = new Map();
 const apiRateLimits = new Map();
 
@@ -60,14 +60,13 @@ export async function getAIReply(message, history = []) {
   const endpoint = new URL(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`
   );
-  endpoint.searchParams.set("key", GEMINI_API_KEY);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
       signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: buildPrompt() }] },
