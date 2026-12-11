@@ -31,6 +31,7 @@ Never commit real tokens or API keys. Store them as deployment environment secre
 - `GET /health`: health check.
 - `GET /webhook`: Meta webhook verification.
 - `POST /webhook`: Messenger events.
+- `POST /api/chat`: Android chat endpoint; accepts JSON `{ "message": "...", "history": [] }` and returns `{ "answer": "..." }`. Requires `GEMINI_API_KEY` on the server and is rate-limited per IP.
 
 ## Important
 
@@ -49,8 +50,8 @@ The SVG is the repository's scalable app-brand asset. The generated concept imag
 
 ## Android app preview
 
-The repository now includes an Android Studio/Gradle project under `app/` and an automated GitHub Actions debug-APK build. The first Android preview contains the dark green home screen, feature tiles, founder card, navigation, and a chat-preview screen.
+The repository includes an Android Gradle project and an automated debug-APK build. The Android chat UI now uses responsive message bubbles, multi-line input, improved Bengali text rendering, and an HTTPS `/api/chat` client. Configure the public HTTPS server URL in the app Settings screen. The Node.js server exposes `/api/chat`; deploy it to an always-on HTTPS host and set `GEMINI_API_KEY` as a server-side secret before Android chat can return AI answers. Never place provider keys in the APK.
 
-**Current limitation:** the Android chat screen is a UI preview only. It is not yet connected to a live AI chat API. The existing Node.js service is a Facebook Page webhook backend and does not expose an Android chat endpoint. Do not enter API keys into the app; a secure HTTPS backend endpoint and provider configuration must be implemented before live AI chat, web search, voice, image analysis, or permanent chat sync can work.
+**Still not included:** live web-grounded search, image understanding, AI speech output, cloud-synced history, and a deployed production backend. Voice input uses Android speech recognition and web search opens the device browser.
 
 To download the debug APK after the workflow succeeds, open the [Android APK build workflow](https://github.com/nureqeq2-hue/NUR-AI-CLONE/actions/workflows/android.yml) and download the artifact named **NUR-AI-CLONE-Android-Preview**.
