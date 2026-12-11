@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+<title id="title">NUR AI CLONE — Powered by N.M.AI</title>
+<desc id="desc">Neon green circular AI robot emblem with crown and Bangladesh flag.</desc>
+<defs>
+ <radialGradient id="bg"><stop stop-color="#073c19"/><stop offset=".72" stop-color="#00190b"/><stop offset="1" stop-color="#000804"/></radialGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#b9d5df"/><stop offset="1" stop-color="#536c78"/></linearGradient>
+ <linearGradient id="green" x2="0" y2="1"><stop stop-color="#9dff55"/><stop offset=".45" stop-color="#18ed35"/><stop offset="1" stop-color="#007d25"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<circle cx="512" cy="512" r="492" fill="#000" stroke="#1cff37" stroke-width="13" filter="url(#glow)"/>
+<circle cx="512" cy="512" r="466" fill="url(#bg)" stroke="#a4ff74" stroke-width="4"/>
+<g opacity=".23" stroke="#18ff3a" stroke-width="5" fill="none"><path d="M110 450V310h90v-85m714 250V300h-80v-70M115 650h130l45 45m620-45H820l-45 45"/></g>
+<g transform="translate(0 -8)">
+ <path d="M395 151l-38-85 100 52 55-96 55 96 100-52-38 85z" fill="url(#green)" stroke="#ffe36a" stroke-width="12" stroke-linejoin="round"/>
+ <path d="M365 151h294" stroke="#ffd74c" stroke-width="17" stroke-linecap="round"/>
+ <g fill="#ffd94e"><circle cx="357" cy="66" r="17"/><circle cx="457" cy="22" r="17"/><circle cx="512" cy="8" r="17"/><circle cx="567" cy="22" r="17"/><circle cx="667" cy="66" r="17"/></g>
+ <path d="M730 248l115 60v112l-115-59z" fill="#087b2c" stroke="#57ff67" stroke-width="6"/><circle cx="786" cy="363" r="38" fill="#e51b32"/>
+ <path d="M250 525q0-235 262-235t262 235v90H250z" fill="url(#metal)" stroke="#35ff52" stroke-width="12"/>
+ <rect x="286" y="250" width="452" height="280" rx="120" fill="url(#metal)" stroke="#101c20" stroke-width="18"/>
+ <rect x="331" y="294" width="362" height="194" rx="85" fill="#020b0b" stroke="#15e83b" stroke-width="8"/>
+ <g fill="none" stroke="#2dff55" stroke-width="17" stroke-linecap="round"><path d="M405 382q32-55 65 0M555 382q32-55 65 0"/><path d="M462 431q50 38 100 0"/></g>
+ <rect x="222" y="335" width="84" height="170" rx="40" fill="#152a30" stroke="#27f849" stroke-width="12"/><rect x="718" y="335" width="84" height="170" rx="40" fill="#152a30" stroke="#27f849" stroke-width="12"/>
+ <path d="M250 620q262-140 524 0v78H250z" fill="url(#metal)" stroke="#20ef43" stroke-width="10"/>
+ <path d="M430 566h164l-18 80H448z" fill="#062c17" stroke="#26ff49" stroke-width="8"/><text x="512" y="620" fill="#6bff72" font-family="Arial,sans-serif" font-size="34" font-weight="bold" text-anchor="middle">N.M.AI</text>
+ <path d="M218 583q-58-56-82 8l42 93q14 32 46 16l82-48q26-17 4-43-17-18-42-2l-31 19 12-64q6-39-24-45-31-6-39 31z" fill="url(#metal)" stroke="#18e93d" stroke-width="10"/>
+</g>
+<path d="M95 710q417-165 834 0v140q-417 135-834 0z" fill="#001407" stroke="#22ff45" stroke-width="9"/>
+<text x="512" y="797" font-family="Arial,sans-serif" font-size="105" font-weight="900" text-anchor="middle" fill="#f7fff9" stroke="#061b0b" stroke-width="4" paint-order="stroke">NUR</text>
+<text x="512" y="891" font-family="Arial,sans-serif" font-size="88" font-weight="900" text-anchor="middle" fill="url(#green)" stroke="#001a08" stroke-width="4" paint-order="stroke">AI CLONE</text>
+<rect x="260" y="924" width="504" height="58" rx="29" fill="#001407" stroke="#35ff4d" stroke-width="5"/>
+<text x="512" y="965" font-family="Arial,sans-serif" font-size="35" font-weight="bold" text-anchor="middle" fill="#f5fff6">Powered by N.M.AI</text>
+</svg>
