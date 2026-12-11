@@ -18,6 +18,17 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.net.URLEncoder;
@@ -35,6 +46,8 @@ public class MainActivity extends Activity {
     private String personality="বন্ধুসুলভ";
     private String selectedImage="";
     private TextView personalityLabel;
+    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private Button sendButton;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -56,7 +69,7 @@ public class MainActivity extends Activity {
     private TextView text(String value,int size,int color,boolean bold) {
         TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
         t.setGravity(Gravity.CENTER); if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        t.setPadding(10,8,10,8); return t;
+        t.setPadding(12,10,12,10); t.setIncludeFontPadding(true); t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY); t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL); return t;
     }
     private LinearLayout column() {
         LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL);
@@ -96,7 +109,7 @@ public class MainActivity extends Activity {
         LinearLayout bar=new LinearLayout(this); bar.setGravity(Gravity.CENTER);
         String[] labels={"⌂\nহোম","☏\nচ্যাট","◷\nহিস্ট্রি","⚙\nসেটিংস"};
         for(int i=0;i<labels.length;i++){ final int n=i; TextView item=text(labels[i],13,i==selected?GREEN:Color.LTGRAY,true);
-            item.setOnClickListener(v->{if(n==0)showHome();else if(n==1)showChat();else if(n==2)showHistory();else choosePersonality();});
+            item.setOnClickListener(v->{if(n==0)showHome();else if(n==1)showChat();else if(n==2)showHistory();else configureServer();});
             bar.addView(item,new LinearLayout.LayoutParams(0,60,1)); }
         root.addView(bar);
     }
@@ -152,6 +165,11 @@ public class MainActivity extends Activity {
     }
 
     // Feature 5: user-selectable assistant tone, saved on this device.
+    private void configureServer() {
+        EditText field=new EditText(this); field.setSingleLine(true); field.setTextSize(16); field.setTextColor(Color.WHITE); field.setHintTextColor(Color.GRAY); field.setHint("https://your-ai-server.example"); field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI); field.setText(prefs.getString("server_url",""));
+        new AlertDialog.Builder(this).setTitle("AI সার্ভার সংযোগ").setMessage("তোমার HTTPS AI সার্ভারের ঠিকানা দাও। API key অ্যাপে লিখবে না।").setView(field).setNegativeButton("বাতিল",null).setPositiveButton("সংরক্ষণ",(d,w)->{String url=field.getText().toString().trim().replaceAll("/+$",""); prefs.edit().putString("server_url",url).apply(); Toast.makeText(this,url.isEmpty()?"সার্ভার ঠিকানা মুছে ফেলা হয়েছে":"সার্ভার ঠিকানা সংরক্ষিত",Toast.LENGTH_SHORT).show();}).show();
+    }
+
     private void choosePersonality() {
         String[] choices={"বন্ধুসুলভ","সংক্ষিপ্ত ও সরাসরি","আনুষ্ঠানিক","মজার","ঢাকাইয়া কথার ধরন"};
         new AlertDialog.Builder(this).setTitle("AI-এর ব্যক্তিত্ব").setSingleChoiceItems(choices,java.util.Arrays.asList(choices).indexOf(personality),(d,which)->{
@@ -190,24 +208,62 @@ public class MainActivity extends Activity {
         for(int i=0;i<messages.length();i++)try {
             JSONObject m=messages.getJSONObject(i); boolean user=m.optBoolean("user");
             TextView bubble=text(m.optString("text"),16,Color.WHITE,false);
-            bubble.setGravity(Gravity.START); bubble.setBackground(shape(user?Color.rgb(0,105,42):PANEL,user?GREEN:0,20));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(user?42:0,5,user?0:42,5);
+            bubble.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); bubble.setTextSize(17); bubble.setPadding(14,12,14,12); bubble.setBackground(shape(user?Color.rgb(0,105,42):PANEL,user?GREEN:0,20));
+            bubble.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.88f));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2); p.setMargins(user?36:0,6,user?0:36,6);
             messageList.addView(bubble,p);
         } catch(Exception ignored) {}
         if(messageScroll!=null)messageScroll.post(()->messageScroll.fullScroll(View.FOCUS_DOWN));
     }
+    private void sendToAI(String value) {
+        String baseUrl=prefs.getString("server_url","").trim();
+        if(baseUrl.isEmpty()) { Toast.makeText(this,"সেটিংস থেকে আগে AI সার্ভার সংযুক্ত করো",Toast.LENGTH_LONG).show(); return; }
+        if(!baseUrl.startsWith("https://")) { Toast.makeText(this,"নিরাপত্তার জন্য HTTPS সার্ভার প্রয়োজন",Toast.LENGTH_LONG).show(); return; }
+        addMessage(value,true); composer.setText(""); sendButton.setEnabled(false); sendButton.setText("…");
+        network.execute(()->{
+            HttpURLConnection connection=null;
+            try {
+                URL url=new URL(baseUrl.replaceAll("/+$","")+"/api/chat");
+                connection=(HttpURLConnection)url.openConnection(); connection.setRequestMethod("POST");
+                connection.setConnectTimeout(12000); connection.setReadTimeout(25000); connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                JSONObject payload=new JSONObject(); payload.put("message",value);
+                JSONArray history=new JSONArray();
+                int start=Math.max(0,messages.length()-13);
+                for(int i=start;i<messages.length()-1;i++) {
+                    JSONObject item=messages.getJSONObject(i); JSONObject h=new JSONObject();
+                    h.put("role",item.optBoolean("user")?"user":"model"); h.put("text",item.optString("text")); history.put(h);
+                }
+                payload.put("history",history);
+                try(OutputStream out=connection.getOutputStream()) { out.write(payload.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code=connection.getResponseCode();
+                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                StringBuilder responseText=new StringBuilder();
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))) {
+                    String line; while((line=reader.readLine())!=null)responseText.append(line);
+                }
+                if(code<200||code>=300)throw new Exception("সার্ভার HTTP "+code);
+                JSONObject result=new JSONObject(responseText.toString());
+                String answer=result.optString("answer","").trim();
+                if(answer.isEmpty())throw new Exception("AI থেকে খালি উত্তর এসেছে");
+                runOnUiThread(()->{addMessage(answer,false); sendButton.setEnabled(true); sendButton.setText("➤");});
+            } catch(Exception e) {
+                runOnUiThread(()->{addMessage("AI সার্ভারে সংযোগ হয়নি। সার্ভারের ঠিকানা ও সার্ভার চালু আছে কি না পরীক্ষা করো।",false); sendButton.setEnabled(true); sendButton.setText("➤");});
+            } finally { if(connection!=null)connection.disconnect(); }
+        });
+    }
+
     private void showChat() {
-        base("🤖 NUR AI"); messageList=column(); messageScroll=new ScrollView(this);
+        base("🤖 NUR AI"); messageList=column(); messageScroll=new ScrollView(this); messageScroll.setFillViewport(true); messageScroll.setClipToPadding(false);
         renderMessages();
-        TextView disclaimer=text("এটি স্থানীয় UI ডেমো। লাইভ AI উত্তর পেতে সুরক্ষিত সার্ভার সংযোগ প্রয়োজন।",13,Color.LTGRAY,false);
+        TextView disclaimer=text("AI উত্তর পেতে সেটিংস থেকে নিরাপদ HTTPS সার্ভার সংযুক্ত করো। সার্ভার ছাড়া অ্যাপ কোনো বানানো উত্তর দেখাবে না।",14,Color.LTGRAY,false); disclaimer.setGravity(Gravity.START);
         disclaimer.setBackground(shape(Color.rgb(15,35,22),0,18)); messageList.addView(disclaimer);
         messageScroll.addView(messageList); root.addView(messageScroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout composerRow=new LinearLayout(this); composerRow.setGravity(Gravity.CENTER_VERTICAL);
-        composer=new EditText(this); composer.setSingleLine(true); composer.setHint("মেসেজ লিখুন…");
-        composer.setHintTextColor(Color.GRAY); composer.setTextColor(Color.WHITE); composer.setBackground(shape(PANEL,GREEN,28));
-        composerRow.addView(composer,new LinearLayout.LayoutParams(0,54,1));
-        Button send=button("➤"); send.setOnClickListener(v->{String value=composer.getText().toString().trim(); if(value.isEmpty())return;
-            addMessage(value,true); addMessage("তোমার বার্তাটি এই ডেমোতে সংরক্ষিত হয়েছে। লাইভ AI উত্তর এখনো সংযুক্ত নয়।",false); composer.setText("");});
-        composerRow.addView(send,new LinearLayout.LayoutParams(64,54)); root.addView(composerRow); nav(1);
+        LinearLayout composerRow=new LinearLayout(this); composerRow.setGravity(Gravity.CENTER_VERTICAL); composerRow.setPadding(0,8,0,8);
+        composer=new EditText(this); composer.setSingleLine(false); composer.setMinLines(1); composer.setMaxLines(4); composer.setTextSize(17); composer.setPadding(16,12,16,12); composer.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); composer.setImeOptions(EditorInfo.IME_ACTION_SEND); composer.setHint("মেসেজ লিখুন…");
+        composer.setHintTextColor(Color.LTGRAY); composer.setTextColor(Color.WHITE); composer.setIncludeFontPadding(true); composer.setBackground(shape(PANEL,GREEN,28));
+        composerRow.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
+        sendButton=button("➤"); sendButton.setTextSize(20); sendButton.setMinHeight(54); sendButton.setOnClickListener(v->{String value=composer.getText().toString().trim(); if(!value.isEmpty())sendToAI(value);});
+        LinearLayout.LayoutParams sendParams=new LinearLayout.LayoutParams(58,54); sendParams.setMargins(8,0,0,0); composerRow.addView(sendButton,sendParams); root.addView(composerRow); nav(1);
     }
 }
